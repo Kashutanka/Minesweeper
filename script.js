@@ -10,9 +10,14 @@ const dialog = document.getElementById('dialog');
 
 document.getElementById('startGame').addEventListener('click', () => {
     boardSize = parseInt(document.getElementById('boardSize').value)
-    selectedAmountOfMines = parseInt(document.getElementById('mines').value)
+    selectedAmountOfMines = parseInt(document.getElementById('mineCount').value)
     startGame()
 });
+
+document.getElementById('dialogButton').addEventListener('click', () => {
+    dialog.close();
+    startGame();
+})
 
 function startGame() {
     isGameOver = false;
@@ -43,8 +48,11 @@ function createBoard() {
                 isFlagged: false
             }
 
-            //TODO: Add event listener to cell
-            cell.addEventListener('click', () => revealedCells(cellData));
+            cell.addEventListener('click', () => revealedCell(cellData));
+            cell.addEventListener('contextmenu', (e) => {
+                e.preventDefault();
+                toggleFlag(cellData);
+            })
 
             rowArray.push(cellData);
             board.appendChild(cell);
@@ -93,7 +101,7 @@ function calculateNeibors() {
     }
 }
 
-function revealedCells(cellData) {
+function revealedCell(cellData) {
     if (isGameOver || cellData.isRevealed) return;
 
     const cell = cellData.element;
@@ -111,12 +119,14 @@ function revealedCells(cellData) {
         isGameOver = true;
         explosionSound.play();
         revealAllMines();
+        showDialog('Game Over! Хотите сыграть ещё раз?')
         return
     }
 
-    if (cellData.mineCount > 0) {
-        cell.textContent = cellData.mineCount;
-    }
+    if (cellData.mineCount > 0) cell.textContent = cellData.mineCount;
+    else revealNeighbors(cellData.row, cellData.col);
+
+    checkWinCondition();
 }
 
 function revealAllMines() {
@@ -129,4 +139,48 @@ function revealAllMines() {
             }
         }
     }
+}
+
+function revealNeighbors(row, col) {
+    for (let r = -1; r <= 1; r++) {
+        for (let c = -1; c <= 1; c++) {
+            const newRow = row + r;
+            const newCol = col + c;
+
+            if (newRow >= 0 && newRow < boardSize && newCol >= 0 && newCol < boardSize) {
+                const neightbor = grid[newRow][newCol];
+
+                if (!neightbor.isRevealed && !neightbor.isMine) {
+                    if (neightbor.isFlagged) {
+                        neightbor.isFlagged = false;
+                        neightbor.element.classList.remove('flagged');
+                    }
+
+                    neightbor.isRevealed = true;
+                    neightbor.element.classList.add('revealed')
+                    revealedCellsCount++;
+                    if (neightbor.mineCount === 0) revealNeighbors(newRow, newCol);
+                    else neightbor.element.textContent = neightbor.mineCount;
+                }
+            }
+        }
+    }
+}
+
+function checkWinCondition() {
+    if (revealedCellsCount === (boardSize * boardSize) - selectedAmountOfMines) {
+        isGameOver = true;
+        showDialog('Ура! Вы выиграли. Хотите сыграть ещё раз?');
+    }
+}
+
+function showDialog(message) {
+    document.getElementById('dialogMessage').textContent = message;
+    dialog.showModal();
+}
+
+function toggleFlag(cellData) {
+    if (isGameOver || cellData.isRevealed) return;
+    cellData.isFlagged = !cellData.isFlagged;
+    cellData.element.classList.toggle('flagged');
 }
